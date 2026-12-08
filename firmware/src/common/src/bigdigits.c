@@ -433,6 +433,10 @@ DIGIT_T mpShiftLeft(DIGIT_T a[], const DIGIT_T *b,
     if (shift >= BITS_PER_DIGIT)
     {
         nw = shift / BITS_PER_DIGIT;
+        bits = shift % BITS_PER_DIGIT;
+        /* Read the carry digit before writing to a, since a may be b.
+           There is no such digit when nw > ndigits, so the carry is 0 */
+        carry = (nw <= ndigits) ? b[ndigits-nw] << bits : 0;
         i = ndigits;
         while (i--)
         {
@@ -442,9 +446,7 @@ DIGIT_T mpShiftLeft(DIGIT_T a[], const DIGIT_T *b,
                 a[i] = 0;
         }
         /* Call again to shift bits inside digits */
-        bits = shift % BITS_PER_DIGIT;
-        carry = b[ndigits-nw] << bits;
-        if (bits) 
+        if (bits)
             carry |= mpShiftLeft(a, a, bits, ndigits);
         return carry;
     }
@@ -485,6 +487,10 @@ DIGIT_T mpShiftRight(DIGIT_T a[], const DIGIT_T b[], size_t shift, size_t ndigit
     if (shift >= BITS_PER_DIGIT)
     {
         nw = shift / BITS_PER_DIGIT;
+        bits = shift % BITS_PER_DIGIT;
+        /* Read the carry digit before writing to a, since a may be b.
+           There is no such digit when nw > ndigits, so the carry is 0 */
+        carry = (nw <= ndigits) ? b[nw-1] >> bits : 0;
         for (i = 0; i < ndigits; i++)
         {
             if ((i+nw) < ndigits)
@@ -493,9 +499,7 @@ DIGIT_T mpShiftRight(DIGIT_T a[], const DIGIT_T b[], size_t shift, size_t ndigit
                 a[i] = 0;
         }
         /* Call again to shift bits inside digits */
-        bits = shift % BITS_PER_DIGIT;
-        carry = b[nw-1] >> bits;
-        if (bits) 
+        if (bits)
             carry |= mpShiftRight(a, a, bits, ndigits);
         return carry;
     }

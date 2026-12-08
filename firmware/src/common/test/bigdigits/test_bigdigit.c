@@ -324,6 +324,77 @@ void test_shift(size_t ndigits) {
     mbedtls_mpi_free(&ref_sh);
 }
 
+#define SHIFT_LEFT 1
+#define SHIFT_RIGHT 0
+#define SHIFT_EDGE_MAX_DIGITS 2
+
+void assert_shift(int left,
+                  const DIGIT_T* b,
+                  size_t ndigits,
+                  size_t shift,
+                  const DIGIT_T* expected,
+                  DIGIT_T expected_carry) {
+    DIGIT_T a[SHIFT_EDGE_MAX_DIGITS];
+    DIGIT_T carry;
+
+    assert(ndigits <= SHIFT_EDGE_MAX_DIGITS);
+
+    // Separate source and destination
+    carry = left ? mpShiftLeft(a, b, shift, ndigits)
+                 : mpShiftRight(a, b, shift, ndigits);
+    assert(carry == expected_carry);
+    for (size_t i = 0; i < ndigits; i++)
+        assert(a[i] == expected[i]);
+
+    // In place (a == b)
+    memcpy(a, b, ndigits * sizeof(DIGIT_T));
+    carry = left ? mpShiftLeft(a, a, shift, ndigits)
+                 : mpShiftRight(a, a, shift, ndigits);
+    assert(carry == expected_carry);
+    for (size_t i = 0; i < ndigits; i++)
+        assert(a[i] == expected[i]);
+}
+
+void test_shift_edge_cases(void) {
+    printf("Testing mpShiftLeft and mpShiftRight edge cases...\n");
+
+    const DIGIT_T zero[2] = {0, 0};
+    const DIGIT_T one[1] = {5};
+    const DIGIT_T two[2] = {0x11111111, 0x22222222};
+    const DIGIT_T two_l32[2] = {0, 0x11111111};
+    const DIGIT_T two_l36[2] = {0, 0x11111110};
+    const DIGIT_T two_r32[2] = {0x22222222, 0};
+    const DIGIT_T two_r36[2] = {0x02222222, 0};
+
+    // No digits
+    assert_shift(SHIFT_LEFT, zero, 0, 32, zero, 0);
+    assert_shift(SHIFT_LEFT, zero, 0, 100, zero, 0);
+    assert_shift(SHIFT_RIGHT, zero, 0, 32, zero, 0);
+    assert_shift(SHIFT_RIGHT, zero, 0, 100, zero, 0);
+
+    // One digit
+    assert_shift(SHIFT_LEFT, one, 1, 32, zero, 5);
+    assert_shift(SHIFT_LEFT, one, 1, 36, zero, 5 << 4);
+    assert_shift(SHIFT_LEFT, one, 1, 64, zero, 0);
+    assert_shift(SHIFT_LEFT, one, 1, 100, zero, 0);
+    assert_shift(SHIFT_RIGHT, one, 1, 32, zero, 5);
+    assert_shift(SHIFT_RIGHT, one, 1, 33, zero, 5 >> 1);
+    assert_shift(SHIFT_RIGHT, one, 1, 64, zero, 0);
+    assert_shift(SHIFT_RIGHT, one, 1, 100, zero, 0);
+
+    // Two digits
+    assert_shift(SHIFT_LEFT, two, 2, 32, two_l32, 0x22222222);
+    assert_shift(SHIFT_LEFT, two, 2, 36, two_l36, 0x22222221);
+    assert_shift(SHIFT_LEFT, two, 2, 64, zero, 0x11111111);
+    assert_shift(SHIFT_LEFT, two, 2, 68, zero, 0x11111110);
+    assert_shift(SHIFT_LEFT, two, 2, 96, zero, 0);
+    assert_shift(SHIFT_RIGHT, two, 2, 32, two_r32, 0x11111111);
+    assert_shift(SHIFT_RIGHT, two, 2, 36, two_r36, 0x21111111);
+    assert_shift(SHIFT_RIGHT, two, 2, 64, zero, 0x22222222);
+    assert_shift(SHIFT_RIGHT, two, 2, 68, zero, 0x02222222);
+    assert_shift(SHIFT_RIGHT, two, 2, 96, zero, 0);
+}
+
 int main(void) {
     time_t rseed = time(NULL);
     srand(rseed);
@@ -339,5 +410,6 @@ int main(void) {
         test_division(d);
         test_shift(d);
     }
+    test_shift_edge_cases();
     return 0;
 }
